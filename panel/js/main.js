@@ -312,28 +312,53 @@
   function loadJobs() {
     try {
       var saved = JSON.parse(fs.readFileSync(jobsPath, 'utf8'));
-      Object.keys(saved).forEach(function (id) { renderJobs[id] = saved[id]; });
+      var bootTimeMs = Date.now() - (os.uptime() * 1000);
+      Object.keys(saved).forEach(function (id) {
+        var job = saved[id];
+        renderJobs[id] = job;
+        if (job && job.status === 'running' && (typeof job.startedAt !== 'number' || job.startedAt < bootTimeMs)) {
+          finalizeStoppedJob(job);
+        }
+      });
     } catch (e) { /* none yet */ }
   }
 
+  function isAerenderProcess(pid) {
+    if (!pid || typeof pid !== 'number') { return false; }
+    try { process.kill(pid, 0); } catch (e) {
+      if (e.code !== 'EPERM') { return false; }
+    }
+    try {
+      var out = process.platform === 'win32'
+        ? childProcess.execFileSync('tasklist', ['/FI', 'PID eq ' + pid, '/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 2000 })
+        : childProcess.execFileSync('ps', ['-p', String(pid), '-o', 'comm='], { encoding: 'utf8', timeout: 2000 });
+      return /aerender/i.test(out);
+    } catch (e) {
+      return false;
+    }
+  }
+
   function alive(pid) {
-    if (!pid) { return false; }
-    try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+    return isAerenderProcess(pid);
   }
 
   function readLog(job) {
     try { return fs.readFileSync(job.logPath, 'utf8').split('\n'); } catch (e) { return []; }
   }
 
-  /* For a job this panel did not see finish (it was reloaded meanwhile), the
-     exit code is gone — the log and the output file say how it went. */
-  function refreshJob(job) {
-    if (job.status !== 'running' || alive(job.pid)) { return; }
+  function finalizeStoppedJob(job) {
     var text = readLog(job).join('\n');
     var outOk = (function () { try { return fs.statSync(job.output).size > 0; } catch (e) { return false; } })();
     job.status = (/aerender ERROR|error:/i.test(text) || !outOk) ? 'failed' : 'done';
     job.finishedAt = job.finishedAt || Date.now();
     saveJobs();
+  }
+
+  /* For a job this panel did not see finish (it was reloaded meanwhile), the
+     exit code is gone — the log and the output file say how it went. */
+  function refreshJob(job) {
+    if (job.status !== 'running' || alive(job.pid)) { return; }
+    finalizeStoppedJob(job);
   }
 
   function renderStart(args) {
