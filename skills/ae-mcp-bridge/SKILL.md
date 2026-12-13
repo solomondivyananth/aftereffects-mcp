@@ -122,7 +122,7 @@ name? `ae_catalog` looks it up.
 | layer switches, blend mode, track matte, parent, timing | `ae_set_layer_props` — returns before/after |
 | duplicate, split, sequence, freeze, align, fit, centre anchor | `ae_layer_action` |
 | many edits as one undo step | `ae_batch` — atomic: a failure rolls the rest back |
-| check a comp for overlaps, jitter, pops, unreadable text | `ae_proof` — read-only, 37 checks, findings with times to render |
+| check a comp for overlaps, jitter, pops, unreadable text | `ae_proof` — read-only, 41 checks, findings with times to render |
 | a menu command no tool covers | `ae_menu_command` ("Convert to Editable Text", "Drop Shadow", "Convert Audio to Keyframes") |
 | anything else | `ae_run_jsx` — ES3 ExtendScript: `var` only, no `let`/`const`/arrows/template strings |
 
