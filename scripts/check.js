@@ -250,6 +250,71 @@ if (!/win32/.test(installer) || !/darwin/.test(installer)) { fail('bin/install-p
   } catch (e) { fail('mcp/proof.js: analyse() throws on an empty comp: ' + e.message); }
 }
 
+/* 10. bridge.jsx dialog-effect guard, effect cleanup on param failure, and
+       menu-command error hints behave correctly in a mock After Effects host. */
+{
+  let removed = false;
+  let addCalls = 0;
+  const mockEffect = {
+    name: 'Gaußscher Weichzeichner',
+    matchName: 'ADBE Gaussian Blur 2',
+    propertyIndex: 1,
+    numProperties: 1,
+    property: (k) => (k === 1 ? { name: 'Weichzeichnung' } : null),
+    remove: () => { removed = true; }
+  };
+  const mockLayer = {
+    name: 'BG',
+    index: 1,
+    property: (k) => (k === 'ADBE Effect Parade' ? {
+      addProperty: () => { addCalls++; return mockEffect; }
+    } : null)
+  };
+  const mockComp = {
+    name: 'Main',
+    numLayers: 1,
+    layer: () => mockLayer
+  };
+  function CompItem() {}
+  Object.setPrototypeOf(mockComp, CompItem.prototype);
+  const ctx = {
+    CompItem,
+    PropertyValueType: {},
+    app: {
+      activeViewer: null,
+      effects: [{ displayName: 'Color-LUT anwenden', matchName: 'ADBE Apply Color LUT2', category: 'Utility' }],
+      project: { activeItem: mockComp, numItems: 1, item: () => mockComp, beginUndoGroup: () => {}, endUndoGroup: () => {} },
+      findMenuCommandId: () => 0,
+      executeCommand: () => {}
+    }
+  };
+  vm.runInNewContext(jsx, ctx, { filename: 'bridge.jsx' });
+
+  try {
+    ctx.aeApplyEffect({ comp: 'Main', layer: 'BG', effect: 'Color-LUT anwenden' });
+    fail('aeApplyEffect should block localized dialog effect via app.effects matchName');
+  } catch (e) {
+    if (!/Apply Color LUT/.test(e.message) || addCalls !== 0) {
+      fail('localized dialog guard failed or called addProperty: ' + e.message);
+    }
+  }
+
+  try {
+    ctx.aeApplyEffect({ comp: 'Main', layer: 'BG', effect: 'ADBE Gaussian Blur 2', params: { Blurriness: 20 } });
+    fail('aeApplyEffect should throw on missing parameter');
+  } catch (e) {
+    if (!removed) { fail('aeApplyEffect left orphaned effect behind after param failure'); }
+    if (!/matchNames/i.test(e.message)) { fail('missing-parameter error should mention matchNames: ' + e.message); }
+  }
+
+  try {
+    ctx.aeMenuCommand({ command: 'Deselect All' });
+    fail('aeMenuCommand should throw when command id is 0');
+  } catch (e) {
+    if (!/command id/i.test(e.message)) { fail('menu command error should mention numeric command id: ' + e.message); }
+  }
+}
+
 if (failures.length) {
   console.error(failures.map((f) => '✗ ' + f).join('\n'));
   console.error('\n' + failures.length + ' problem(s).');

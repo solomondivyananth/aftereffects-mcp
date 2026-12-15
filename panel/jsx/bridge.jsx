@@ -1517,10 +1517,26 @@ function aeClearExpression(a) {
    modal freezes After Effects (and the bridge) until a person clicks it. */
 var __DIALOG_EFFECTS = { 'ADBE Apply Color LUT2': 'Apply Color LUT', 'Apply Color LUT': 'Apply Color LUT' };
 
+function _dialogEffectLabel(ref) {
+    var i, entry, key = String(ref);
+    if (__DIALOG_EFFECTS.hasOwnProperty(key)) { return __DIALOG_EFFECTS[key]; }
+    if (typeof app !== 'undefined' && app && app.effects) {
+        for (i = 0; i < app.effects.length; i++) {
+            entry = app.effects[i];
+            if ((entry.displayName === key || entry.matchName === key) &&
+                __DIALOG_EFFECTS.hasOwnProperty(entry.matchName)) {
+                return __DIALOG_EFFECTS[entry.matchName];
+            }
+        }
+    }
+    return null;
+}
+
 function aeApplyEffect(a) {
     var comp = _findComp(a.comp);
-    if (__DIALOG_EFFECTS[a.effect] && a.allowDialog !== true) {
-        throw new Error('"' + __DIALOG_EFFECTS[a.effect] + '" opens a file dialog as soon as it is applied, which ' +
+    var dialogLabel = _dialogEffectLabel(a.effect);
+    if (dialogLabel && a.allowDialog !== true) {
+        throw new Error('"' + dialogLabel + '" opens a file dialog as soon as it is applied, which ' +
             'freezes After Effects until someone clicks it. Use Lumetri Color (ADBE Lumetri) with its Look / ' +
             'Input LUT, or an animation preset that already contains the LUT (ae_apply_preset). Pass ' +
             'allowDialog: true only if a person is at the machine to pick the file.');
@@ -1537,14 +1553,20 @@ function aeApplyEffect(a) {
         }
         if (a.name) { e.name = a.name; }
         if (a.params) {
-            for (k in a.params) {
-                if (!a.params.hasOwnProperty(k)) { continue; }
-                sub = e.property(k);
-                if (!sub) {
-                    throw new Error('Effect "' + e.name + '" has no parameter "' + k +
-                        '". Available: ' + _childNames(e).join(', '));
+            try {
+                for (k in a.params) {
+                    if (!a.params.hasOwnProperty(k)) { continue; }
+                    sub = e.property(k);
+                    if (!sub) {
+                        throw new Error('Effect "' + e.name + '" has no parameter "' + k +
+                            '". Available: ' + _childNames(e).join(', ') +
+                            ' (display names follow After Effects\' UI language; pass matchNames for language-independent scripts).');
+                    }
+                    sub.setValue(_coerceForProp(sub, a.params[k]));
                 }
-                sub.setValue(_coerceForProp(sub, a.params[k]));
+            } catch (paramErr) {
+                try { e.remove(); } catch (ignore) {}
+                throw paramErr;
             }
         }
         return { layer: L.name, effect: e.name, matchName: e.matchName, index: e.propertyIndex,
@@ -2968,7 +2990,10 @@ function aeMenuCommand(a) {
                 'Use a dedicated tool, or pass allowDialog: true if a person is at the machine.');
         }
         id = app.findMenuCommandId(String(name));
-        if (!id) { throw new Error('No menu command named "' + name + '". Use the exact menu text, e.g. "Convert to Editable Text".'); }
+        if (!id) {
+            throw new Error('No menu command named "' + name + '". Menu text follows After Effects\' UI language — ' +
+                'pass a numeric command id for language-independent calls, or the exact localized menu text (e.g. "Convert to Editable Text" in English).');
+        }
     }
     if (a.layers !== undefined || a.layer !== undefined) {
         comp = _findComp(a.comp);
