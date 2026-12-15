@@ -214,7 +214,7 @@ const S = {
   layer: { type: ['string', 'number'], description: 'Layer name, or its 1-based index. Omit for the single selected layer.' },
   layers: { description: 'Many layers in one undo step, instead of "layer": an array of names/indices, "selected", "all", or {match:"regex"}.' },
   path: { type: 'array', items: { type: 'string' },
-          description: 'Property path from the layer, e.g. ["Transform","Position"], ["Effects","Gaussian Blur","Blurriness"], ["Masks","Mask 1","Mask Path"], ["Contents","Group 1","Transform","Rotation"], ["Text","Source Text"]. Names or matchNames.' },
+          description: 'Property path from the layer, e.g. ["Transform","Position"], ["Effects","ADBE Gaussian Blur 2","ADBE Gaussian Blur 2-0001"], ["Masks","Mask 1","Mask Path"], ["Contents","Group 1","Transform","Rotation"], ["Text","Source Text"]. Display names follow After Effects\' UI language; matchNames work in every language.' },
   time: TIME
 };
 
@@ -412,7 +412,7 @@ const TOOLS = [
       comp: S.comp, layer: S.layer, layers: S.layers,
       effect: { type: 'string', description: 'Display name ("Gaussian Blur") or matchName ("ADBE Gaussian Blur 2").' },
       name: { type: 'string', description: 'Rename this instance.' },
-      params: { type: 'object', description: 'Parameter name → value, e.g. {"Blurriness": 20, "Color": "#ff0000"}.' },
+      params: { type: 'object', description: 'Parameter name or matchName → value, e.g. {"ADBE Gaussian Blur 2-0001": 20} or {"Blurriness": 20, "Color": "#ff0000"}. Display names follow After Effects\' UI language; matchNames work in every language.' },
       allowDialog: { type: 'boolean', description: 'Effects that open a file dialog when applied (Apply Color LUT) are refused unless this is true and a person is at the machine.' }
     }, ['effect']),
     fn: 'apply_effect'
@@ -730,9 +730,9 @@ const TOOLS = [
   },
   {
     name: 'ae_menu_command',
-    description: 'Run any After Effects menu command by its exact menu text, e.g. "Convert to Editable Text", "Create Shapes from Vector Layer", "Drop Shadow" (layer style), "Convert Audio to Keyframes", "Easy Ease". Pass layers to select them first. Commands ending in "…" open dialogs and are refused unless allowDialog. WRITE.',
+    description: 'Run any After Effects menu command by numeric command id (language-independent) or exact localized menu text (English examples: "Convert to Editable Text", "Create Shapes from Vector Layer", "Drop Shadow", "Convert Audio to Keyframes", "Easy Ease"). Pass layers to select them first. Commands ending in "…" open dialogs and are refused unless allowDialog. WRITE.',
     inputSchema: obj({
-      command: { type: ['string', 'number'], description: 'Exact menu text or command id.' },
+      command: { type: ['string', 'number'], description: 'Numeric command id (works in all languages) or exact localized menu text.' },
       comp: S.comp, layer: S.layer, layers: S.layers,
       allowDialog: { type: 'boolean', description: 'Only when a person is at the machine to click the dialog.' }
     }, ['command']),
